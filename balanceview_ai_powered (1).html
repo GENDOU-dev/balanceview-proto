@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BalanceView - AIコンセプト実証（詳細分析版）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f0f2f5;
+        }
+        /* カスタムカラーの設定 */
+        :root {
+            --brand-dark: #1e505a;
+            --brand-light: #29a89a;
+        }
+        .text-brand { color: var(--brand-dark); }
+        .bg-brand { background-color: var(--brand-dark); }
+        .border-brand { border-color: var(--brand-dark); }
+        .text-brand-light { color: var(--brand-light); }
+        
+        /* ローディングアニメーション */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--brand-dark);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 長文用のカスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-8 relative">
+
+    <div class="w-full max-w-[380px] bg-white rounded-[2rem] shadow-2xl overflow-hidden border border-gray-100 relative z-10 flex flex-col h-[800px] max-h-[90vh]">
+        
+        <!-- 共通ヘッダー -->
+        <header class="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-white flex-shrink-0">
+            <div class="flex items-center space-x-3">
+                <svg class="w-6 h-6 text-gray-700 cursor-pointer" fill="none" stroke="currentColor" viewBox="0 0 24 24" onclick="resetApp()">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+                
+                <div class="flex items-center space-x-1.5 cursor-pointer" onclick="resetApp()">
+                    <svg class="w-6 h-6" viewBox="0 0 48 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 12 C 34 12, 42 18, 46 24 C 42 30, 34 36, 24 36 Z" fill="#29a89a"/>
+                        <path d="M24 12 C 14 12, 6 18, 2 24 C 6 30, 14 36, 24 36 Z" fill="#1e505a"/>
+                        <circle cx="24" cy="24" r="11" fill="white"/>
+                        <circle cx="24" cy="24" r="6" fill="#1e505a"/>
+                        <circle cx="26.5" cy="21.5" r="1.5" fill="white"/>
+                        <line x1="4" y1="46" x2="44" y2="46" stroke="#1e505a" stroke-width="2"/>
+                        <circle cx="4" cy="46" r="2.5" fill="#1e505a"/>
+                        <circle cx="44" cy="46" r="2.5" fill="#1e505a"/>
+                    </svg>
+                    <h1 class="text-[17px] font-bold tracking-tight"><span class="text-brand-light">Balance</span><span class="text-brand">View</span></h1>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <div class="w-7 h-7 rounded-full bg-gray-200 overflow-hidden border border-gray-300">
+                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="User" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </header>
+
+        <!-- メインコンテンツ -->
+        <main class="flex-1 overflow-y-auto bg-[#f8fafc] relative">
+            
+            <!-- 1. 入力画面 -->
+            <div id="view-input" class="p-5 flex flex-col h-full">
+                <div class="mb-4">
+                    <h2 class="text-lg font-bold text-gray-800 mb-2">ニュースを詳しく中和する</h2>
+                    <p class="text-xs text-gray-500 mb-4">偏りがあるかもしれないニューステキストを貼り付けると、AIが背景や具体的なデータを踏まえて詳細に分析します。</p>
+                </div>
+                
+                <div class="flex-1 flex flex-col">
+                    <textarea id="news-input" class="w-full flex-1 p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1e505a] focus:border-transparent outline-none resize-none text-sm text-gray-700 leading-relaxed" placeholder="ここにニュースの本文を貼り付けてください..."></textarea>
+                    
+                    <button onclick="insertSampleText()" class="mt-2 text-xs text-brand font-medium self-end hover:underline">
+                        サンプルの過激なニュースを入力
+                    </button>
+                </div>
+
+                <div class="mt-6">
+                    <button id="btn-analyze" onclick="startAnalysis()" class="w-full bg-brand text-white font-bold py-3.5 px-4 rounded-xl shadow-lg hover:bg-opacity-90 transition-all flex justify-center items-center space-x-2">
+                        <span>✨ AIで詳細に分析・中和する ✨</span>
+                    </button>
+                    <p id="error-message" class="text-red-500 text-xs mt-3 text-center hidden"></p>
+                </div>
+            </div>
+
+            <!-- 2. ローディング画面 -->
+            <div id="view-loading" class="hidden absolute inset-0 bg-[#f8fafc] flex flex-col items-center justify-center p-5 z-20">
+                <div class="loader mb-6"></div>
+                <h3 class="text-brand font-bold text-lg mb-2 animate-pulse">AIが多角的に詳細分析中...</h3>
+                <p class="text-xs text-gray-500 text-center leading-relaxed">・複雑な背景事情を整理しています<br>・具体的なデータや数値を抽出しています<br>・複数の異なる視点を構築しています</p>
+            </div>
+
+            <!-- 3. 結果画面 (長文対応のため余白と行間を調整) -->
+            <div id="view-result" class="hidden p-4 pb-20">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center text-blue-500">
+                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
+                            </div>
+                            <span class="text-xs font-bold text-gray-700">@BalanceView_Bot</span>
+                            <span class="text-[10px] text-gray-400" id="current-date"></span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col space-y-3">
+                        <h2 id="res-headline" class="text-[15px] font-black leading-tight text-gray-900 border-b border-gray-100 pb-2">
+                            <!-- タイトル -->
+                        </h2>
+                        <p id="res-summary" class="text-[12px] leading-relaxed text-gray-700">
+                            <!-- 要約 -->
+                        </p>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    
+                    <!-- 1. データの分析 -->
+                    <div class="border-2 border-brand rounded-xl bg-white overflow-hidden shadow-sm">
+                        <div class="bg-brand text-white text-[12px] font-bold text-center py-2 tracking-wider flex items-center justify-center space-x-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                            <span>データの分析と背景</span>
+                        </div>
+                        <div class="p-3.5">
+                            <ul id="res-data" class="text-[11px] text-gray-800 space-y-3 leading-relaxed">
+                                <!-- データが入ります -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 2. 視点の切り替え -->
+                    <div class="border-2 border-brand rounded-xl bg-white overflow-hidden shadow-sm">
+                        <div class="bg-brand text-white text-[12px] font-bold text-center py-2 tracking-wider flex items-center justify-center space-x-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            <span>異なる立場の視点</span>
+                        </div>
+                        <div class="p-3.5">
+                            <ul id="res-perspective" class="text-[11px] text-gray-800 space-y-3 leading-relaxed">
+                                <!-- データが入ります -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 3. 冷静な見立て -->
+                    <div class="border-2 border-brand rounded-xl bg-white overflow-hidden shadow-sm">
+                        <div class="bg-brand text-white text-[12px] font-bold text-center py-2 tracking-wider flex items-center justify-center space-x-2">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>
+                            <span>冷静な見立てと今後の課題</span>
+                        </div>
+                        <div class="p-3.5">
+                            <ul id="res-calm" class="text-[11px] text-gray-800 space-y-3 leading-relaxed">
+                                <!-- データが入ります -->
+                            </ul>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <button onclick="resetApp()" class="w-full mt-6 bg-white text-gray-600 border border-gray-300 font-bold py-3.5 px-4 rounded-xl shadow-sm hover:bg-gray-50 transition-all text-sm">
+                    別のニュースを中和する
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- BalanceView ロゴ (画面右下) -->
+    <div class="fixed bottom-6 right-6 z-50 flex items-center space-x-2 bg-white/80 backdrop-blur-sm py-2 px-4 rounded-full shadow-lg border border-gray-100">
+        <svg class="w-8 h-8" viewBox="0 0 48 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24 12 C 34 12, 42 18, 46 24 C 42 30, 34 36, 24 36 Z" fill="#29a89a"/>
+            <path d="M24 12 C 14 12, 6 18, 2 24 C 6 30, 14 36, 24 36 Z" fill="#1e505a"/>
+            <circle cx="24" cy="24" r="11" fill="white"/>
+            <circle cx="24" cy="24" r="6" fill="#1e505a"/>
+            <circle cx="26.5" cy="21.5" r="1.5" fill="white"/>
+            <line x1="4" y1="46" x2="44" y2="46" stroke="#1e505a" stroke-width="2"/>
+            <circle cx="4" cy="46" r="2.5" fill="#1e505a"/>
+            <circle cx="44" cy="46" r="2.5" fill="#1e505a"/>
+        </svg>
+        <div class="flex items-center">
+            <span class="font-black text-xl tracking-tight" style="color: #29a89a;">Balance</span>
+            <span class="font-black text-xl tracking-tight" style="color: #1e505a;">View</span>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        
+        const today = new Date();
+        const dateString = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+        document.getElementById('current-date').innerText = `· ${dateString}`;
+
+        function showView(viewId) {
+            document.getElementById('view-input').classList.add('hidden');
+            document.getElementById('view-loading').classList.add('hidden');
+            document.getElementById('view-result').classList.add('hidden');
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        function resetApp() {
+            document.getElementById('news-input').value = '';
+            document.getElementById('error-message').classList.add('hidden');
+            showView('view-input');
+        }
+
+        function insertSampleText() {
+            const sample = "【特報】野党の〇〇法案は日本経済を完全に破壊する最悪の愚策だ！彼らは国民の生活など一切考えておらず、ただ与党の邪魔をしたいだけであることは明白。このままでは我々の未来は真っ暗だ。絶対に阻止しなければならない！";
+            document.getElementById('news-input').value = sample;
+        }
+
+        async function startAnalysis() {
+            const inputText = document.getElementById('news-input').value.trim();
+            const errorEl = document.getElementById('error-message');
+            errorEl.classList.add('hidden');
+
+            if (!inputText) {
+                errorEl.innerText = "ニュースのテキストを入力してください。";
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
+            showView('view-loading');
+
+            // プロンプトをアップデートし、各項目を簡潔に記述するように指示
+            const systemPrompt = `
+あなたは「BalanceView」というAIアシスタントです。
+ユーザーから入力された、偏りや感情的な表現が含まれる可能性のあるニュースや意見テキストを分析し、
+極めて客観的で冷静な「多角的な視点」に変換（中和）してください。
+
+今回はスマートフォン等でサクッと読めるよう、要点を絞って簡潔に分析してください。
+各項目は長くなりすぎないよう、1〜2文程度で短くまとめてください。
+
+以下のJSONフォーマット（スキーマ）に従って厳密に出力してください。
+マークダウンのコードブロックなどは含めず、純粋なJSON文字列のみを返してください。
+
+{
+  "headline": "記事の中立的な見出し（最大30文字）",
+  "summary": "客観的な事実のみを抽出した簡潔な要約（1〜2文程度）",
+  "data_analysis": [
+    "事実やデータに基づき確認すべき点（1文で簡潔に）",
+    "事実やデータに基づき確認すべき点（1文で簡潔に）",
+    "事実やデータに基づき確認すべき点（1文で簡潔に）"
+  ],
+  "perspective_shift": [
+    "入力された主張とは異なる立場の視点（1文で簡潔に）",
+    "入力された主張とは異なる立場の視点（1文で簡潔に）",
+    "入力された主張とは異なる立場の視点（1文で簡潔に）"
+  ],
+  "calm_assessment": [
+    "感情を排した冷静な今後の見立てや課題（1文で簡潔に）",
+    "感情を排した冷静な今後の見立てや課題（1文で簡潔に）",
+    "感情を排した冷静な今後の見立てや課題（1文で簡潔に）"
+  ]
+}
+`;
+
+            const payload = {
+                contents: [{ parts: [{ text: inputText }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json"
+                }
+            };
+
+            try {
+                const response = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (!resultText) throw new Error("APIからの応答が空でした。");
+
+                const resultObj = JSON.parse(resultText);
+                renderResult(resultObj);
+
+            } catch (error) {
+                console.error("Analysis Error:", error);
+                errorEl.innerText = "分析中にエラーが発生しました。もう一度お試しください。";
+                errorEl.classList.remove('hidden');
+                showView('view-input');
+            }
+        }
+
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response;
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delays[i]));
+                }
+            }
+        }
+
+        function renderResult(data) {
+            document.getElementById('res-headline').innerText = data.headline || "見出しなし";
+            document.getElementById('res-summary').innerText = data.summary || "要約なし";
+
+            // 詳細な文章を読みやすくするための装飾 (先頭に太字のブレットを配置)
+            const createDetailedListHTML = (items) => {
+                if (!items || !Array.isArray(items)) return '<li>データがありません</li>';
+                return items.map(item => `
+                    <li class="flex items-start">
+                        <span class="text-brand font-bold mr-2 mt-0.5">■</span>
+                        <span>${item}</span>
+                    </li>
+                `).join('');
+            };
+
+            document.getElementById('res-data').innerHTML = createDetailedListHTML(data.data_analysis);
+            document.getElementById('res-perspective').innerHTML = createDetailedListHTML(data.perspective_shift);
+            document.getElementById('res-calm').innerHTML = createDetailedListHTML(data.calm_assessment);
+
+            showView('view-result');
+        }
+    </script>
+</body>
+</html>
